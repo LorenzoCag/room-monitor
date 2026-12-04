@@ -14,6 +14,7 @@ import { HistoryChart } from "./history-chart";
 import { MetricCard } from "./metric-card";
 import { EmptyPanel, ErrorPanel, WarningBanner } from "./panels";
 import { RangeSelector } from "./range-selector";
+import { SecuritySection } from "./security-section";
 import { StatusBadge } from "./status-badge";
 
 export function Dashboard() {
@@ -144,6 +145,8 @@ export function Dashboard() {
           </div>
         )
       )}
+
+      <SecuritySection />
 
       {!noDevice && latest.status !== "error" && (
         <section className="space-y-4" aria-label="History">

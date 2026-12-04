@@ -4,6 +4,8 @@ A personal dashboard for monitoring indoor air quality remotely. An ESP32 with a
 
 **Features:** email/password login (Supabase Auth) · protected dashboard · latest temperature (°C/°F), CO₂ and humidity cards · color-coded CO₂ levels · 1 h / 24 h / 7 d history charts · auto-refresh every 60 s · last-reading time and online/offline status · loading, empty and error states.
 
+**Home security:** a door sensor (ESP32) uploads open/closed events to `public.door_events`. The dashboard shows the latest known state (green = closed, orange = open), when it last changed and for how long, openings and open time today, and a chronological activity feed filterable by today / 7 days / 30 days. It updates live through Supabase Realtime and falls back to polling if Realtime is unavailable. It shows the latest *recorded* state only; it never infers that the device is online or offline. Run `supabase/door-events.sql` once (read policy + Realtime). Sensors are registered in `src/lib/security/sensors.ts`.
+
 **Stack:** Next.js (App Router) · TypeScript · Tailwind CSS · Supabase (`@supabase/supabase-js`, `@supabase/ssr`) · Recharts.
 
 ## Setup
@@ -22,6 +24,7 @@ Edit `.env.local`:
 | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase **publishable** key (Project Settings → API) |
 | `NEXT_PUBLIC_DEVICE_ID` | Optional. Defaults to `room-monitor-01` |
+| `NEXT_PUBLIC_DOOR_DEVICE_ID` | Optional. Door sensor `device_id`. Defaults to `door-01` |
 
 Then run:
 
