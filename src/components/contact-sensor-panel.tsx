@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatDuration } from "@/lib/format";
+import { formatDateTime, formatDuration } from "@/lib/format";
 import { summarize } from "@/lib/security/contact-activity";
 import {
   ACTIVITY_RANGES,
   activityRangeStart,
+  rangeCovering,
+  widerRange,
   type ActivityRangeKey,
 } from "@/lib/security/ranges";
 import type { SecuritySensor } from "@/lib/security/sensors";
@@ -43,10 +45,21 @@ function LiveIndicator({ connection }: { connection: Connection }) {
 /**
  * Status, today's stats and filterable activity feed for one open/closed
  * sensor (door or window). `now` is the dashboard clock (0 until mounted).
+ * `awaySinceMs` is when Away mode started; openings since then are highlighted.
  */
-export function ContactSensorPanel({ sensor, now }: { sensor: SecuritySensor; now: number }) {
+export function ContactSensorPanel({
+  sensor,
+  now,
+  awaySinceMs,
+}: {
+  sensor: SecuritySensor;
+  now: number;
+  awaySinceMs: number;
+}) {
   const [range, setRange] = useState<ActivityRangeKey>("today");
-  const data = useContactSensor(sensor, range);
+  // Always load enough history to cover the whole away period.
+  const loadRange = widerRange(range, rangeCovering(awaySinceMs, now));
+  const data = useContactSensor(sensor, loadRange);
 
   const clockReady = now > 0;
   const summary = useMemo(
@@ -56,9 +69,10 @@ export function ContactSensorPanel({ sensor, now }: { sensor: SecuritySensor; no
             nowMs: now,
             rangeStartMs: activityRangeStart(range, now),
             todayStartMs: activityRangeStart("today", now),
+            awaySinceMs,
           })
         : null,
-    [data.status, data.transitions, clockReady, now, range],
+    [data.status, data.transitions, clockReady, now, range, awaySinceMs],
   );
 
   const loading = data.status === "loading" || (data.status === "ready" && !clockReady);
@@ -95,6 +109,33 @@ export function ContactSensorPanel({ sensor, now }: { sensor: SecuritySensor; no
 
       {data.status !== "error" && !noEvents && (
         <>
+          {summary?.sinceAway && (
+            <div
+              role="status"
+              className={`rounded-2xl border px-4 py-3 text-sm ${
+                summary.sinceAway.openings > 0
+                  ? "border-orange-500/40 bg-orange-500/5 text-orange-800 dark:text-orange-200"
+                  : "border-emerald-500/40 bg-emerald-500/5 text-emerald-800 dark:text-emerald-200"
+              }`}
+            >
+              {summary.sinceAway.openings > 0 ? (
+                <>
+                  <span className="font-medium">
+                    Opened {summary.sinceAway.openings}{" "}
+                    {summary.sinceAway.openings === 1 ? "time" : "times"} since you left
+                  </span>
+                  {summary.sinceAway.lastOpenedMs !== null &&
+                    ` · last at ${formatDateTime(summary.sinceAway.lastOpenedMs)}`}
+                </>
+              ) : (
+                <>
+                  <span className="font-medium">No openings since you left</span>
+                  {` · away since ${formatDateTime(awaySinceMs)}`}
+                </>
+              )}
+            </div>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <ContactStatusCard
               title={sensor.label}

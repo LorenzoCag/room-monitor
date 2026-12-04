@@ -52,13 +52,24 @@ export type ActivitySummary = {
   /** Changes within the selected range, newest first. */
   feed: Transition[];
   rangeOpenings: number;
+  /** Openings since the user left (Away mode only). */
+  sinceAway: { openings: number; lastOpenedMs: number | null } | null;
 };
 
 export function summarize(
   transitions: Transition[],
-  { nowMs, rangeStartMs, todayStartMs }: { nowMs: number; rangeStartMs: number; todayStartMs: number },
+  {
+    nowMs,
+    rangeStartMs,
+    todayStartMs,
+    awaySinceMs,
+  }: { nowMs: number; rangeStartMs: number; todayStartMs: number; awaySinceMs?: number },
 ): ActivitySummary {
   const last = transitions.at(-1);
+  const awayOpenings =
+    awaySinceMs === undefined
+      ? null
+      : transitions.filter((t) => t.isOpen && t.atMs >= awaySinceMs && t.atMs <= nowMs);
   return {
     current: last ? { isOpen: last.isOpen, sinceMs: last.atMs } : null,
     today: {
@@ -67,5 +78,9 @@ export function summarize(
     },
     feed: transitions.filter((t) => t.atMs >= rangeStartMs).reverse(),
     rangeOpenings: countOpenings(transitions, rangeStartMs, nowMs),
+    sinceAway: awayOpenings && {
+      openings: awayOpenings.length,
+      lastOpenedMs: awayOpenings.at(-1)?.atMs ?? null,
+    },
   };
 }
