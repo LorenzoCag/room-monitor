@@ -13,6 +13,7 @@ import { useNow } from "@/hooks/use-now";
 import { HistoryChart } from "./history-chart";
 import { MetricCard } from "./metric-card";
 import { EmptyPanel, ErrorPanel, WarningBanner } from "./panels";
+import { LightingSection } from "./lighting-section";
 import { RangeSelector } from "./range-selector";
 import { SecuritySection } from "./security-section";
 import { StatusBadge } from "./status-badge";
@@ -147,6 +148,8 @@ export function Dashboard() {
       )}
 
       <SecuritySection />
+
+      <LightingSection />
 
       {!noDevice && latest.status !== "error" && (
         <section className="space-y-4" aria-label="History">

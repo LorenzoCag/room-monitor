@@ -1,0 +1,12 @@
+#pragma once
+
+constexpr char WIFI_NAME[] = "YOUR_WIFI";
+constexpr char WIFI_PASSWORD[] = "YOUR_WIFI_PASSWORD";
+constexpr char SUPABASE_URL[] = "https://YOUR_PROJECT.supabase.co";
+constexpr char SUPABASE_KEY[] = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+constexpr char DISPLAY_TOKEN[] = "YOUR_64_CHARACTER_DISPLAY_TOKEN";
+constexpr char SUPABASE_ROOT_CA[] = R"PEM(
+-----BEGIN CERTIFICATE-----
+REPLACE_WITH_THE_TRUSTED_ROOT_CA_PEM_FOR_YOUR_SUPABASE_HOST
+-----END CERTIFICATE-----
+)PEM";
