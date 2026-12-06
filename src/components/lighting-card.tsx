@@ -1,13 +1,9 @@
-import { formatDateTime, formatRelativeTime } from "@/lib/format";
 import type { DeviceControl } from "@/lib/lighting";
 
 type Props = {
   title: string;
   loading?: boolean;
   control: DeviceControl | null;
-  /** Whether the device has communicated recently; null while unknown. */
-  online: boolean | null;
-  nowMs: number;
   saving: boolean;
   onToggle: (on: boolean) => void;
   /** The last sync failed; the displayed state may be stale. */
@@ -80,32 +76,18 @@ export function LightingCard({
   title,
   loading,
   control,
-  online,
-  nowMs,
   saving,
   onToggle,
   syncError,
   actionError,
 }: Props) {
-  const desired = control?.desired_state === true;
-  const reported = control?.reported_state ?? null;
-  // Confirmed by the device, but not yet what was asked for.
-  const pending = reported !== null && reported !== desired;
-  const lastSeenMs = control?.last_seen ? Date.parse(control.last_seen) : null;
+  // The icon, the label and the switch all show the requested state, so they always agree.
+  const on = control?.desired_state === true;
 
   return (
     <section className="rounded-2xl border border-black/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-neutral-900">
       <header className="flex items-center justify-between gap-3 text-sm font-medium text-neutral-500 dark:text-neutral-400">
         <h2>{title}</h2>
-        {!loading && online !== null && (
-          <span
-            className="inline-flex items-center gap-2 rounded-full border border-black/10 px-2.5 py-1 text-xs dark:border-white/10"
-            title={lastSeenMs ? `Last seen ${formatDateTime(lastSeenMs)}` : "Never seen"}
-          >
-            <span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "bg-red-500"}`} />
-            {online ? "Online" : "Offline"}
-          </span>
-        )}
       </header>
 
       {loading ? (
@@ -120,38 +102,15 @@ export function LightingCard({
         <>
           <div className="mt-4 flex items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-4">
-              <Bulb on={reported === true} />
-              <div className="min-w-0">
-                <p aria-live="polite" className="text-2xl font-semibold">
-                  {reported === null ? "Unknown" : reported ? "On" : "Off"}
-                </p>
-                <p className="min-h-5 text-sm text-neutral-500 dark:text-neutral-400">
-                  {(pending || saving) && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <span
-                        className="h-1.5 w-1.5 animate-pulse rounded-full bg-yellow-500"
-                        aria-hidden
-                      />
-                      {online === false
-                        ? "Waiting for device…"
-                        : `Turning ${desired ? "on" : "off"}…`}
-                    </span>
-                  )}
-                </p>
-              </div>
+              <Bulb on={on} />
+              <p aria-live="polite" className="text-2xl font-semibold">
+                {on ? "On" : "Off"}
+              </p>
             </div>
-            <Switch checked={desired} disabled={saving} onChange={onToggle} />
+            <Switch checked={on} disabled={saving} onChange={onToggle} />
           </div>
 
           <div className="mt-3 space-y-1 text-sm">
-            {online === false && (
-              <p className="text-neutral-500 dark:text-neutral-400">
-                {lastSeenMs
-                  ? `Offline · last seen ${formatRelativeTime(lastSeenMs, nowMs)}.`
-                  : "Offline · the device has never reported in."}{" "}
-                Changes apply when it reconnects.
-              </p>
-            )}
             {actionError && (
               <p role="alert" className="text-red-600 dark:text-red-400">
                 Couldn&apos;t change the light: {actionError}
