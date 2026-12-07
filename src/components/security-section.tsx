@@ -4,6 +4,7 @@ import { SECURITY_SENSORS, type SecuritySensor } from "@/lib/security/sensors";
 import { useHomeMode } from "@/hooks/use-home-mode";
 import { useNow } from "@/hooks/use-now";
 import { ContactSensorPanel } from "./contact-sensor-panel";
+import { MotionSensorPanel } from "./motion-sensor-panel";
 import { EmptyPanel, ErrorPanel, WarningBanner } from "./panels";
 import { SegmentedControl } from "./segmented-control";
 
@@ -28,8 +29,7 @@ function SensorPanel({
     case "window":
       return <ContactSensorPanel sensor={sensor} now={now} awaySinceMs={awaySinceMs} />;
     case "motion":
-      // Motion sensors (detected / clear) will get their own panel here.
-      return null;
+      return <MotionSensorPanel key={awaySinceMs} sensor={sensor} awaySinceMs={awaySinceMs} />;
   }
 }
 
@@ -83,7 +83,7 @@ export function SecuritySection() {
 
       {home.status === "ready" && !away && (
         <EmptyPanel title="You're home">
-          Door monitoring is paused. Switch to Away to track door activity while you&apos;re out.
+          Switch to Away to view door activity and record motion while you&apos;re out.
         </EmptyPanel>
       )}
 

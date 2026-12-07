@@ -3,8 +3,7 @@
  *
  * To add another door or window sensor, append an entry here (its events must
  * have the same shape as `door_events`: id, created_at, device_id, is_open).
- * Motion sensors have a different state model (detected / clear) and need their
- * own panel; `SecuritySection` already switches on `kind` for that.
+ * Motion sensors use a detection-only event feed.
  */
 export type SensorKind = "door" | "window" | "motion";
 
@@ -22,4 +21,5 @@ export const DOOR_DEVICE_ID = process.env.NEXT_PUBLIC_DOOR_DEVICE_ID || "door-01
 
 export const SECURITY_SENSORS: readonly SecuritySensor[] = [
   { id: DOOR_DEVICE_ID, kind: "door", label: "Door", table: "door_events" },
+  { id: "room-monitor-01", kind: "motion", label: "Room motion", table: "motion_events" },
 ];
