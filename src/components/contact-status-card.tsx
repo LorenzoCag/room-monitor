@@ -1,4 +1,5 @@
 import { formatDateTime, formatDuration } from "@/lib/format";
+import { ExpandableCard } from "./expandable-card";
 
 type Props = {
   title: string;
@@ -7,6 +8,10 @@ type Props = {
   /** Latest known state, or null if nothing has been recorded. */
   state: { isOpen: boolean; sinceMs: number } | null;
   nowMs: number;
+  /** When Away mode started. */
+  awaySinceMs: number;
+  /** Openings since Away started, or null while unknown. */
+  sinceAway: { openings: number; lastOpenedMs: number | null } | null;
 };
 
 const TONES = {
@@ -24,15 +29,58 @@ const TONES = {
   },
 } as const;
 
-/** Prominent open/closed status for a door or window sensor. */
-export function ContactStatusCard({ title, icon, loading, state, nowMs }: Props) {
+const MUTED = "text-neutral-500 dark:text-neutral-400";
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
+      <dt className={MUTED}>{label}</dt>
+      <dd className="text-right font-medium tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
+/** Open/closed status for a door or window sensor. Click to see more detail. */
+export function ContactStatusCard({
+  title,
+  icon,
+  loading,
+  state,
+  nowMs,
+  awaySinceMs,
+  sinceAway,
+}: Props) {
   const tone = state ? TONES[state.isOpen ? "open" : "closed"] : null;
   const shell = "rounded-2xl border p-5 shadow-sm";
   const neutral = "border-black/10 bg-white dark:border-white/10 dark:bg-neutral-900";
 
   return (
-    <section className={`${shell} ${tone && !loading ? tone.card : neutral}`}>
-      <header className="flex items-center justify-between text-sm font-medium text-neutral-500 dark:text-neutral-400">
+    <ExpandableCard
+      className={`${shell} ${tone && !loading ? tone.card : neutral}`}
+      ariaLabel={title}
+      disabled={loading || !state}
+      details={
+        state && (
+          <dl className="divide-y divide-black/5 dark:divide-white/10">
+            <Detail label={state.isOpen ? "Opened at" : "Closed at"}>
+              {formatDateTime(state.sinceMs)}
+            </Detail>
+            <Detail label="Away since">{formatDateTime(awaySinceMs)}</Detail>
+            <Detail label="Opened since you left">
+              {sinceAway
+                ? sinceAway.openings === 0
+                  ? "Never"
+                  : `${sinceAway.openings} ${sinceAway.openings === 1 ? "time" : "times"}`
+                : "—"}
+            </Detail>
+            {sinceAway && sinceAway.lastOpenedMs !== null && (
+              <Detail label="Last opened">{formatDateTime(sinceAway.lastOpenedMs)}</Detail>
+            )}
+          </dl>
+        )
+      }
+    >
+      <header className={`flex items-center justify-between pr-7 text-sm font-medium ${MUTED}`}>
         <h2>{title}</h2>
         <span aria-hidden>{icon}</span>
       </header>
@@ -58,23 +106,20 @@ export function ContactStatusCard({ title, icon, loading, state, nowMs }: Props)
             </span>
             {state.isOpen ? "Open" : "Closed"}
           </p>
-          <div className="mt-2 space-y-1 text-sm text-neutral-500 dark:text-neutral-400">
-            <p>
-              <span
-                className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${tone.badge}`}
-              >
-                {state.isOpen ? "Open" : "Closed"} for {formatDuration(nowMs - state.sinceMs)}
-              </span>
-            </p>
-            <p>Last changed {formatDateTime(state.sinceMs)}</p>
-          </div>
+          <p className="mt-2">
+            <span
+              className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${tone.badge}`}
+            >
+              {state.isOpen ? "Open" : "Closed"} for {formatDuration(nowMs - state.sinceMs)}
+            </span>
+          </p>
         </>
       ) : (
         <>
           <p className="mt-3 text-4xl font-semibold">—</p>
-          <p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">No state recorded yet</p>
+          <p className={`mt-2 text-sm ${MUTED}`}>No state recorded yet</p>
         </>
       )}
-    </section>
+    </ExpandableCard>
   );
 }

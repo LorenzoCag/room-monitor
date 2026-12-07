@@ -2,28 +2,21 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { usePolling } from "@/hooks/use-polling";
-import {
-  formatDateTime,
-  formatDayHeading,
-  formatRelativeTime,
-  formatTimeOfDay,
-} from "@/lib/format";
+import { formatDateTime, formatRelativeTime } from "@/lib/format";
 import type { SecuritySensor } from "@/lib/security/sensors";
 import { getSupabase } from "@/lib/supabase/client";
-import { EmptyPanel, ErrorPanel, WarningBanner } from "./panels";
+import { ExpandableCard } from "./expandable-card";
+import { ErrorPanel, WarningBanner } from "./panels";
 
 type MotionEvent = { id: number; created_at: string };
 
 /** How many events are loaded (newest first); the total count is fetched separately. */
 const LOAD_LIMIT = 100;
-/** Events shown in the activity list before "Show more". */
-const PAGE = 10;
 /** Motion this recent counts as "happening now". */
 const ACTIVE_WINDOW_MS = 2 * 60_000;
 const HOUR_MS = 3_600_000;
 const REFRESH_MS = 5_000;
 
-const CARD = "rounded-2xl border border-black/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-neutral-900";
 const MUTED = "text-neutral-500 dark:text-neutral-400";
 
 const TONES = {
@@ -74,10 +67,14 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Hero card: live status with an animated radar, plus the key numbers. */
+/**
+ * Hero card: live status with an animated radar, plus the key numbers.
+ * Click it to see the last 24 hours as a chart.
+ */
 function MotionHero({
   title,
   loading,
+  events,
   lastMs,
   nowMs,
   awaySinceMs,
@@ -86,6 +83,7 @@ function MotionHero({
 }: {
   title: string;
   loading: boolean;
+  events: MotionEvent[];
   /** Most recent motion since Away started, or null if none. */
   lastMs: number | null;
   nowMs: number;
@@ -97,11 +95,28 @@ function MotionHero({
   const tone = TONES[active ? "active" : "quiet"];
 
   return (
-    <section
+    <ExpandableCard
       className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
         loading ? "border-black/10 bg-white dark:border-white/10 dark:bg-neutral-900" : tone.card
       }`}
-      aria-label={title}
+      ariaLabel={title}
+      disabled={loading}
+      details={
+        events.length === 0 ? (
+          <p className={`text-sm ${MUTED}`}>
+            No motion yet. Detections will show up here while you&apos;re away.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            <HourlyChart events={events} nowMs={nowMs} />
+            <p className={`text-xs ${MUTED}`}>
+              {total} {total === 1 ? "detection" : "detections"} since you left (
+              {formatDateTime(awaySinceMs)})
+              {total > events.length && ` · chart shows the latest ${events.length}`}
+            </p>
+          </div>
+        )
+      }
     >
       <h2 className={`text-sm font-medium ${MUTED}`}>{title}</h2>
 
@@ -159,7 +174,7 @@ function MotionHero({
           </div>
         </div>
       )}
-    </section>
+    </ExpandableCard>
   );
 }
 
@@ -237,71 +252,8 @@ function HourlyChart({ events, nowMs }: { events: MotionEvent[]; nowMs: number }
   );
 }
 
-/** Motion events, newest first, grouped by local day. */
-function MotionActivityList({ events, nowMs }: { events: MotionEvent[]; nowMs: number }) {
-  const [visible, setVisible] = useState(PAGE);
-
-  const groups = useMemo(() => {
-    const result: { heading: string; items: { id: number; atMs: number }[] }[] = [];
-    for (const event of events.slice(0, visible)) {
-      const atMs = Date.parse(event.created_at);
-      const heading = formatDayHeading(atMs, nowMs);
-      const group = result.at(-1);
-      if (group && group.heading === heading) group.items.push({ id: event.id, atMs });
-      else result.push({ heading, items: [{ id: event.id, atMs }] });
-    }
-    return result;
-  }, [events, visible, nowMs]);
-
-  return (
-    <div>
-      <ol className="space-y-4">
-        {groups.map((group) => (
-          <li key={group.heading}>
-            <h4 className={`text-xs font-medium uppercase tracking-wide ${MUTED}`}>{group.heading}</h4>
-            <ul className="mt-1 divide-y divide-black/5 dark:divide-white/10">
-              {group.items.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      aria-hidden
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500/10 text-orange-600 dark:text-orange-400"
-                    >
-                      <RadarIcon className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium">Motion detected</p>
-                      <p className={`text-xs ${MUTED}`}>{formatRelativeTime(item.atMs, nowMs)}</p>
-                    </div>
-                  </div>
-                  <time
-                    dateTime={new Date(item.atMs).toISOString()}
-                    className={`shrink-0 text-sm tabular-nums ${MUTED}`}
-                  >
-                    {formatTimeOfDay(item.atMs)}
-                  </time>
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ol>
-
-      {events.length > visible && (
-        <button
-          type="button"
-          onClick={() => setVisible((v) => v + PAGE)}
-          className="mt-3 w-full rounded-lg border border-black/10 px-3 py-1.5 text-sm font-medium hover:bg-neutral-100 dark:border-white/10 dark:hover:bg-neutral-800"
-        >
-          Show more ({events.length - visible} older)
-        </button>
-      )}
-    </div>
-  );
-}
-
 /**
- * Status, 24-hour chart and activity feed for the room's motion sensor. Events
+ * Status for the room's motion sensor; click it to see the last 24 hours. Events
  * are only recorded while Away mode is on, so everything here is "since you
  * left". `now` is the dashboard clock (0 until mounted).
  */
@@ -370,46 +322,16 @@ export function MotionSensorPanel({
       )}
 
       {!(error && !events) && (
-        <>
-          <MotionHero
-            title={sensor.label}
-            loading={loading}
-            lastMs={lastMs}
-            nowMs={now}
-            awaySinceMs={awaySinceMs}
-            total={total}
-            lastHour={lastHour}
-          />
-
-          <section className={CARD} aria-label={`${sensor.label} activity`}>
-            <h3 className={`text-sm font-medium ${MUTED}`}>Activity</h3>
-            <div className="mt-4">
-              {loading || !events ? (
-                <div
-                  className={`flex h-32 items-center justify-center text-sm ${MUTED}`}
-                  aria-busy="true"
-                >
-                  Loading activity…
-                </div>
-              ) : events.length === 0 ? (
-                <EmptyPanel title="No motion yet">
-                  Detections will show up here while you&apos;re away.
-                </EmptyPanel>
-              ) : (
-                <div className="space-y-6">
-                  <HourlyChart events={events} nowMs={now} />
-                  <div>
-                    <p className={`mb-3 text-sm ${MUTED}`}>
-                      {total} {total === 1 ? "detection" : "detections"} since you left
-                      {total > events.length && ` · showing the latest ${events.length}`}
-                    </p>
-                    <MotionActivityList events={events} nowMs={now} />
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
-        </>
+        <MotionHero
+          title={sensor.label}
+          loading={loading}
+          events={events ?? []}
+          lastMs={lastMs}
+          nowMs={now}
+          awaySinceMs={awaySinceMs}
+          total={total}
+          lastHour={lastHour}
+        />
       )}
     </div>
   );
