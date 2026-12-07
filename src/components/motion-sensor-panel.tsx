@@ -2,7 +2,12 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { usePolling } from "@/hooks/use-polling";
-import { formatDateTime, formatRelativeTime } from "@/lib/format";
+import {
+  formatDateTime,
+  formatDayHeading,
+  formatRelativeTime,
+  formatTimeOfDay,
+} from "@/lib/format";
 import type { SecuritySensor } from "@/lib/security/sensors";
 import { getSupabase } from "@/lib/supabase/client";
 import { ExpandableCard } from "./expandable-card";
@@ -58,18 +63,12 @@ function RadarIcon({ className = "" }: { className?: string }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-black/5 bg-white/60 px-4 py-2.5 text-center backdrop-blur-sm dark:border-white/10 dark:bg-white/5">
-      <p className="text-2xl font-semibold tabular-nums">{value}</p>
-      <p className={`text-xs ${MUTED}`}>{label}</p>
-    </div>
-  );
-}
+/** Events shown in the recent-detections list before "Show more". */
+const PAGE = 5;
 
 /**
- * Hero card: live status with an animated radar, plus the key numbers.
- * Click it to see the last 24 hours as a chart.
+ * Compact status tile: live status with a small radar icon and the key
+ * numbers on one line. Click it to see the last 24 hours and recent detections.
  */
 function MotionHero({
   title,
@@ -96,7 +95,7 @@ function MotionHero({
 
   return (
     <ExpandableCard
-      className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
+      className={`rounded-2xl border px-5 py-4 shadow-sm ${
         loading ? "border-black/10 bg-white dark:border-white/10 dark:bg-neutral-900" : tone.card
       }`}
       ariaLabel={title}
@@ -107,74 +106,114 @@ function MotionHero({
             No motion yet. Detections will show up here while you&apos;re away.
           </p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-5">
             <HourlyChart events={events} nowMs={nowMs} />
+            <MotionActivityList events={events} nowMs={nowMs} />
             <p className={`text-xs ${MUTED}`}>
               {total} {total === 1 ? "detection" : "detections"} since you left (
               {formatDateTime(awaySinceMs)})
-              {total > events.length && ` · chart shows the latest ${events.length}`}
+              {total > events.length && ` · showing the latest ${events.length}`}
             </p>
           </div>
         )
       }
     >
-      <h2 className={`text-sm font-medium ${MUTED}`}>{title}</h2>
-
       {loading ? (
-        <div className="mt-4 flex items-center gap-5" aria-busy="true" aria-label={`Loading ${title}`}>
-          <div className="h-20 w-20 animate-pulse rounded-full bg-neutral-200 dark:bg-neutral-800" />
-          <div className="space-y-3">
-            <div className="h-8 w-48 animate-pulse rounded-md bg-neutral-200 dark:bg-neutral-800" />
-            <div className="h-5 w-56 animate-pulse rounded-md bg-neutral-200 dark:bg-neutral-800" />
+        <div className="flex items-center gap-4" aria-busy="true" aria-label={`Loading ${title}`}>
+          <div className="h-12 w-12 animate-pulse rounded-full bg-neutral-200 dark:bg-neutral-800" />
+          <div className="space-y-2">
+            <div className="h-6 w-40 animate-pulse rounded-md bg-neutral-200 dark:bg-neutral-800" />
+            <div className="h-4 w-56 animate-pulse rounded-md bg-neutral-200 dark:bg-neutral-800" />
           </div>
         </div>
       ) : (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-5">
-          <div className="flex min-w-0 items-center gap-5">
-            <span className="relative flex h-20 w-20 shrink-0 items-center justify-center" aria-hidden>
-              {active && (
-                <>
-                  <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-30 ${tone.ring}`} />
-                  <span
-                    className={`absolute inline-flex h-3/4 w-3/4 animate-ping rounded-full opacity-30 [animation-delay:300ms] ${tone.ring}`}
-                  />
-                </>
-              )}
+        <div className="flex items-center gap-4 pr-7">
+          <span className="relative flex h-12 w-12 shrink-0 items-center justify-center" aria-hidden>
+            {active && (
               <span
-                className={`relative flex h-20 w-20 items-center justify-center rounded-full ${tone.iconBg}`}
-              >
-                <RadarIcon className={`h-10 w-10 ${active ? "" : "opacity-70"}`} />
-              </span>
+                className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-30 ${tone.ring}`}
+              />
+            )}
+            <span
+              className={`relative flex h-12 w-12 items-center justify-center rounded-full ${tone.iconBg}`}
+            >
+              <RadarIcon className={`h-6 w-6 ${active ? "" : "opacity-70"}`} />
             </span>
+          </span>
 
-            <div className="min-w-0">
-              <p aria-live="polite" className={`text-3xl font-semibold ${tone.text}`}>
-                {active ? "Motion detected" : "All quiet"}
-              </p>
-              <p className="mt-2">
-                <span
-                  className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${tone.pill}`}
-                >
-                  {lastMs === null
-                    ? "No motion since you left"
-                    : `Last motion ${formatRelativeTime(lastMs, nowMs)}`}
-                </span>
-              </p>
-              <p className={`mt-1 text-sm ${MUTED}`}>
-                {lastMs === null
-                  ? `Away since ${formatDateTime(awaySinceMs)}`
-                  : formatDateTime(lastMs)}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Stat label="Since you left" value={String(total)} />
-            <Stat label="Last hour" value={lastHour ?? "—"} />
+          <div className="min-w-0">
+            <p className={`text-xs font-medium ${MUTED}`}>{title}</p>
+            <p aria-live="polite" className={`text-xl font-semibold leading-tight ${tone.text}`}>
+              {active ? "Motion detected" : "All quiet"}
+            </p>
+            <p className={`mt-0.5 text-sm tabular-nums ${MUTED}`}>
+              {lastMs === null
+                ? "No motion since you left"
+                : `Last motion ${formatRelativeTime(lastMs, nowMs)}`}
+              {" · "}
+              {total} since you left
+              {lastHour !== null && ` · ${lastHour} in the last hour`}
+            </p>
           </div>
         </div>
       )}
     </ExpandableCard>
+  );
+}
+
+/** Recent detections, newest first, grouped by local day. */
+function MotionActivityList({ events, nowMs }: { events: MotionEvent[]; nowMs: number }) {
+  const [visible, setVisible] = useState(PAGE);
+
+  const groups = useMemo(() => {
+    const result: { heading: string; items: { id: number; atMs: number }[] }[] = [];
+    for (const event of events.slice(0, visible)) {
+      const atMs = Date.parse(event.created_at);
+      const heading = formatDayHeading(atMs, nowMs);
+      const group = result.at(-1);
+      if (group && group.heading === heading) group.items.push({ id: event.id, atMs });
+      else result.push({ heading, items: [{ id: event.id, atMs }] });
+    }
+    return result;
+  }, [events, visible, nowMs]);
+
+  return (
+    <div>
+      <h4 className={`text-xs font-medium uppercase tracking-wide ${MUTED}`}>Recent detections</h4>
+      <ol className="mt-1 space-y-3">
+        {groups.map((group) => (
+          <li key={group.heading}>
+            <p className={`text-xs ${MUTED}`}>{group.heading}</p>
+            <ul className="divide-y divide-black/5 dark:divide-white/10">
+              {group.items.map((item) => (
+                <li key={item.id} className="flex items-center justify-between gap-3 py-1.5">
+                  <div className="flex items-center gap-3">
+                    <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full bg-orange-500" />
+                    <p className="text-sm font-medium">Motion detected</p>
+                  </div>
+                  <time
+                    dateTime={new Date(item.atMs).toISOString()}
+                    className={`shrink-0 text-sm tabular-nums ${MUTED}`}
+                  >
+                    {formatTimeOfDay(item.atMs)}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+
+      {events.length > visible && (
+        <button
+          type="button"
+          onClick={() => setVisible((v) => v + PAGE)}
+          className="mt-3 w-full rounded-lg border border-black/10 px-3 py-1.5 text-sm font-medium hover:bg-neutral-100 dark:border-white/10 dark:hover:bg-neutral-800"
+        >
+          Show more ({events.length - visible} older)
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -218,7 +257,7 @@ function HourlyChart({ events, nowMs }: { events: MotionEvent[]; nowMs: number }
         aria-label={`Detections per hour over the last 24 hours. ${
           peak ? `Busiest hour ${hourLabel(peak.start)} with ${plural(peak.count)}.` : "None detected."
         }`}
-        className="mt-3 flex h-24 items-end gap-1"
+        className="mt-3 flex h-16 items-end gap-1"
       >
         {buckets.map((b, i) => {
           const isCurrent = i === buckets.length - 1;
