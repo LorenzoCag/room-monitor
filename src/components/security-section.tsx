@@ -29,7 +29,7 @@ function SensorPanel({
     case "window":
       return <ContactSensorPanel sensor={sensor} now={now} awaySinceMs={awaySinceMs} />;
     case "motion":
-      return <MotionSensorPanel key={awaySinceMs} sensor={sensor} awaySinceMs={awaySinceMs} />;
+      return <MotionSensorPanel key={awaySinceMs} sensor={sensor} now={now} awaySinceMs={awaySinceMs} />;
   }
 }
 
